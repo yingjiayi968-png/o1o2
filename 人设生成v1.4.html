@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>AI 虚拟人设生成器</title>
+ <style>
+ :root {
+ /* 配色方案 - 护眼 */
+ --bg-color: #f1f8e9;
+ --card-bg: #ffffff;
+ --primary-color: #2e7d32; /* 主绿 */
+ --primary-light: #e8f5e9; /* 浅绿背景 */
+ --accent-color: #66bb6a; /* 亮绿点缀 */
+ --text-main: #1b5e20;
+ --text-body: #37474f; /* 正文阅读色 */
+ --text-gray: #78909c;
+ --border-color: #cfd8dc;
+ --input-height: 42px;
+ }
+ body {
+ font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+ background-color: var(--bg-color);
+ color: var(--text-main);
+ padding: 30px;
+ max-width: 1000px;
+ margin: 0 auto;
+ line-height: 1.6;
+ }
+ /* --- 布局核心样式 (Grid System) --- */
+ .grid-container {
+ display: grid;
+ gap: 20px;
+ margin-bottom: 15px;
+ }
+ 
+ .col-4 { grid-template-columns: repeat(4, 1fr); }
+ .col-3 { grid-template-columns: repeat(3, 1fr); }
+ .col-2 { grid-template-columns: repeat(2, 1fr); }
+ .col-1 { grid-template-columns: 1fr; }
+ 
+ /* 姓名生成特殊布局 */
+ .name-row-layout {
+ display: grid;
+ grid-template-columns: 100px 100px 1fr 140px;
+ gap: 15px;
+ align-items: end;
+ }
+ 
+ @media (max-width: 768px) {
+ .col-4, .col-3, .col-2, .name-row-layout { grid-template-columns: 1fr; } 
+ }
+ /* --- UI 组件样式 --- */
+ .header-bar {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ margin-bottom: 30px;
+ padding-bottom: 15px;
+ border-bottom: 2px solid #c5e1a5;
+ }
+ h1 { margin: 0; font-size: 1.8em; color: var(--primary-color); display: flex; align-items: center; gap: 10px; }
+ .card {
+ background: var(--card-bg);
+ border-radius: 12px;
+ box-shadow: 0 4px 20px rgba(46, 125, 50, 0.05);
+ padding: 30px;
+ margin-bottom: 25px;
+ border: 1px solid rgba(0,0,0,0.02);
+ transition: transform 0.2s;
+ }
+ .card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(46, 125, 50, 0.1); }
+ h2 {
+ margin-top: 0; margin-bottom: 20px; font-size: 1.25em; color: var(--primary-color);
+ border-bottom: 1px dashed var(--border-color); padding-bottom: 10px;
+ }
+ label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.9em; color: var(--text-main); }
+ input[type="text"], input[type="password"], select, textarea {
+ width: 100%; padding: 0 12px; border: 1px solid var(--border-color);
+ border-radius: 6px; box-sizing: border-box; font-family: inherit; font-size: 14px;
+ transition: all 0.3s; background: #fafafa;
+ }
+ input[type="text"], input[type="password"], select { height: var(--input-height); line-height: var(--input-height); }
+ textarea { padding: 10px; line-height: 1.5; resize: vertical; }
+ 
+ input:focus, select:focus, textarea:focus {
+ border-color: var(--accent-color); background: #fff;
+ box-shadow: 0 0 0 3px rgba(102, 187, 106, 0.15); outline: none;
+ }
+ /* 按钮组 */
+ .icon-btn {
+ background: white; border: 1px solid var(--border-color); color: var(--text-gray);
+ width: 40px; height: 40px; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+ display: flex; align-items: center; justify-content: center; font-size: 1.2em;
+ }
+ .icon-btn:hover { background: var(--primary-light); color: var(--primary-color); border-color: var(--primary-color); }
+ .btn {
+ height: var(--input-height); border: none; border-radius: 6px; cursor: pointer;
+ font-weight: 600; padding: 0 20px; transition: all 0.2s; display: inline-flex;
+ align-items: center; justify-content: center;
+ }
+ .btn-primary { background: var(--primary-color); color: white; width: 100%; font-size: 1.1em; height: 50px; }
+ .btn-primary:hover { background: #1b5e20; box-shadow: 0 4px 10px rgba(46, 125, 50, 0.3); }
+ .btn-secondary { background: white; border: 1px solid var(--primary-color); color: var(--primary-color); }
+ .btn-secondary:hover { background: var(--primary-light); }
+ .btn-danger { background: #fff; border: 1px solid #ffcdd2; color: #d32f2f; padding: 5px 10px; height: auto; font-size: 0.8em; }
+ .btn-edit { background: #fff; border: 1px solid #bbdefb; color: #1976d2; padding: 5px 10px; height: auto; font-size: 0.8em; margin-right: 5px; }
+ /* 复选框组 */
+ .checkbox-group { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 0; }
+ .checkbox-item { position: relative; }
+ .checkbox-item input[type="checkbox"] { position: absolute; opacity: 0; cursor: pointer; }
+ .checkbox-label {
+ display: block; background: #fff; border: 1px solid var(--border-color);
+ padding: 8px 16px; border-radius: 20px; font-size: 0.9em; cursor: pointer;
+ transition: all 0.2s; color: var(--text-gray);
+ }
+ .checkbox-item input:checked + .checkbox-label {
+ background: var(--primary-color); color: white; border-color: var(--primary-color);
+ box-shadow: 0 2px 5px rgba(46, 125, 50, 0.3);
+ }
+ /* 折叠详情 */
+ details summary {
+ padding: 15px; background: var(--primary-light); border-radius: 8px; cursor: pointer;
+ font-weight: bold; color: var(--primary-color); list-style: none;
+ display: flex; justify-content: space-between; align-items: center;
+ }
+ details summary:hover { background: #dcedc8; }
+ details summary::after { content: "✏️ 展开编辑"; font-size: 0.9em; opacity: 0.8; }
+ details[open] summary { border-radius: 8px 8px 0 0; margin-bottom: 0;}
+ details[open] summary::after { content: "🔼 收起"; }
+ .details-content { border: 1px solid var(--primary-light); border-top: none; padding: 20px; border-radius: 0 0 8px 8px; }
+ /* --- 结果输出区 (改动重点) --- */
+ #outputArea, #polishArea {
+ width: 100%;
+ min-height: 300px;
+ background: #ffffff; /* 纯白纸张背景 */
+ color: var(--text-body); /* 深灰易读文字 */
+ font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+ font-size: 16px; /* 字号加大 */
+ line-height: 1.8; /* 行距加大 */
+ padding: 40px; /* 宽大的内边距 */
+ border-radius: 8px;
+ margin-top: 20px;
+ box-sizing: border-box;
+ border: 1px solid #e0e0e0;
+ box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); /* 轻微内阴影 */
+ white-space: pre-wrap; /* 保留换行 */
+ overflow-y: auto;
+ }
+/* 草稿卡片样式 */
+ .draft-card {
+ background: #fff;
+ border: 1px solid #e0e0e0;
+ border-radius: 8px;
+ padding: 15px;
+ transition: all 0.2s;
+ position: relative;
+ }
+ .draft-card:hover {
+ box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+ border-color: var(--accent-color);
+ }
+ .draft-tag {
+ display: inline-block;
+ background: #f5f5f5;
+ color: #666;
+ padding: 2px 6px;
+ border-radius: 4px;
+ font-size: 0.8em;
+ margin-right: 5px;
+ margin-bottom: 5px;
+ }
+ .draft-actions {
+ margin-top: 10px;
+ display: flex;
+ gap: 10px;
+ border-top: 1px dashed #eee;
+ padding-top: 10px;
+ }
+ .draft-btn {
+ flex: 1;
+ font-size: 0.85em;
+ padding: 5px;
+ cursor: pointer;
+ border-radius: 4px;
+ border: 1px solid transparent;
+ background: #f9f9f9;
+ }
+ .draft-btn-use { color: var(--primary-color); border-color: var(--primary-light); background: var(--primary-light); }
+ .draft-btn-save { color: var(--text-gray); border-color: #eee; }
+ .draft-btn-del { color: #d32f2f; background: #ffebee; }
+ 
+ .draft-btn-use:hover { background: var(--primary-color); color: white; }
+ .draft-btn-save:hover { background: #e0e0e0; }
+ 
+ /* 关键信息高亮 */
+ .conflict-text { color: #d32f2f; font-size: 0.9em; background: #ffebee; padding: 2px 5px; border-radius: 4px; }
+ 
+ /* 简单的 Markdown 渲染样式 */
+ .md-render strong { color: var(--primary-color); font-weight: 700; background: rgba(46, 125, 50, 0.05); padding: 0 2px; border-radius: 2px;}
+ .md-render h3 { margin-top: 25px; margin-bottom: 10px; color: var(--primary-color); border-left: 4px solid var(--accent-color); padding-left: 10px; font-size: 1.2em; }
+ .md-render ul { padding-left: 20px; margin: 10px 0; }
+ .md-render li { margin-bottom: 5px; }
+ /* 模态框 */
+ .modal { display: none; position: fixed; z-index: 999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); backdrop-filter: blur(2px); }
+ .modal-content { background: #fff; margin: 5vh auto; padding: 30px; border-radius: 12px; width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.2); position: relative; }
+ .close-btn { position: absolute; right: 20px; top: 15px; font-size: 24px; cursor: pointer; color: #999; }
+ 
+ /* 新版标签管理样式 */
+ .kw-manage-container { display: flex; gap: 20px; max-height: 300px; }
+ .kw-column { flex: 1; display: flex; flex-direction: column; background: #f9f9f9; padding: 10px; border-radius: 8px; border: 1px solid #eee; }
+ .kw-column h4 { margin: 0 0 10px 0; font-size: 1em; color: var(--text-gray); text-align: center; border-bottom: 1px solid #e0e0e0; padding-bottom: 5px; }
+ .kw-list-scroll { overflow-y: auto; flex: 1; min-height: 100px; }
+ 
+ .kw-list-item { 
+ display: flex; justify-content: space-between; align-items: center; 
+ padding: 8px; border: 1px solid #fff; background: white; 
+ margin-bottom: 5px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+ cursor: grab;
+ }
+ .kw-list-item:active { cursor: grabbing; }
+ .kw-list-item.dragging { opacity: 0.5; border: 1px dashed var(--primary-color); }
+ .kw-column.drag-over { background: #e8f5e9; border-color: var(--primary-color); }
+ 
+ .section-label { font-size: 0.9em; color: var(--text-gray); margin-bottom: 5px; font-weight: bold; border-left: 3px solid var(--accent-color); padding-left: 8px; margin-top: 15px; }
+ </style>
+</head>
+<body>
+ <!-- 顶部栏 -->
+ <div class="header-bar">
+ <h1>🌿 虚拟人设生成器 <span style="font-size:0.5em; color:#888; font-weight:normal; margin-left:10px;">破次元专用版</span></h1>
+ <div style="display: flex; gap: 10px;">
+<button class="btn btn-danger" onclick="clearAllSession()" style="height:40px;">🗑️ 清空当前</button>
+<button class="icon-btn" onclick="openLibraryModal()" title="灵感人设库">📂</button>
+ <button class="icon-btn" onclick="openModal('dbModal')" title="知识库管理">📚</button>
+ <button class="icon-btn" onclick="openModal('settingsModal')" title="设置">⚙️</button>
+ </div>
+ </div>
+ <!-- 1. 角色姓名 -->
+ <div class="card">
+ <h2>🎲 第一步：角色姓名</h2>
+ <div class="name-row-layout">
+ <div>
+ <label>性别</label>
+ <select id="genderSelect">
+ <option value="male" selected>男</option>
+ <option value="female">女</option>
+ </select>
+ </div>
+ <div>
+ <label>长度</label>
+ <select id="nameLength">
+ <option value="random">随机</option>
+ <option value="2">2字</option>
+ <option value="3">3字</option>
+ </select>
+ </div>
+ <div>
+ <label>生成结果 (可修改)</label>
+ <input type="text" id="charName" placeholder="点击右侧按钮生成 →" style="font-weight: bold; color: var(--primary-color);">
+ </div>
+ <div>
+ <label>&nbsp;</label>
+ <button onclick="rollName()" class="btn btn-secondary" style="width: 100%;">🎲 随机生成</button>
+ </div>
+ </div>
+ </div>
+ 
+ <!-- 2. 关键词 (改名 XP 标签) [已更新：增加随机按钮] -->
+ <div class="card">
+ <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px dashed var(--border-color); padding-bottom: 10px; margin-bottom: 15px;">
+ <h2 style="margin:0; border:none; padding:0;">🏷️ 第二步：XP 标签 (关键词)</h2>
+ <div style="display: flex; gap: 10px;">
+ <button class="btn btn-secondary" style="height: 30px; font-size: 0.8em; border-style: dashed;" onclick="randomizeKeywords()">🎲 随机搭配</button>
+ <small style="cursor: pointer; color: var(--primary-color); font-weight:600; line-height: 30px;" onclick="openModal('dbModal')">✏️ 管理标签库</small>
+ </div>
+ </div>
+ <div class="section-label">👤 人设标签 (随机1-2个)</div>
+ <div class="checkbox-group" id="keywordContainer_char">
+ <!-- JS 动态生成 -->
+ </div>
+ <div class="section-label">🎬 情节标签 (随机1-2个)</div>
+ <div class="checkbox-group" id="keywordContainer_plot">
+ <!-- JS 动态生成 -->
+ </div>
+ </div>
+ 
+ <!-- 3. 详细设定 -->
+ <div class="card">
+ <h2>📝 第三步：补充信息填充 (自动保存)</h2>
+ <details>
+ <summary>👇 点击展开填写详细设定 (空白项将由 AI 补全)</summary>
+ <div class="details-content">
+ <div class="grid-container col-3">
+ <div><label>年龄</label><input type="text" id="inp_age" placeholder="例：28岁"></div>
+ <div><label>生日</label><input type="text" id="inp_birthday" placeholder="例：10月15日"></div>
+ <div><label>身高</label><input type="text" id="inp_height" placeholder="例：188cm"></div>
+ </div>
+ <div class="grid-container col-2">
+ <div><label>职业 (正式)</label><input type="text" id="inp_job" placeholder="例：上市公司CEO"></div>
+ <div><label>职业 (隐藏)</label><input type="text" id="inp_hidden_job" placeholder="例：黑客组织首领"></div>
+ </div>
+ <div class="grid-container col-1">
+ <div><label>所属世界观简介</label><textarea id="inp_world" rows="2" placeholder="例：现代架空，财阀统治的世界..."></textarea></div>
+ <div><label>外貌描写</label><textarea id="inp_appearance" rows="2" placeholder="例：剑眉星目，常穿黑色风衣..."></textarea></div>
+ <div><label>性格特点 (建议分行)</label><textarea id="inp_personality" rows="3" placeholder="基础：冷漠...&#10;反转：私下爱撒娇..."></textarea></div>
+ <div><label>语言风格</label><input type="text" id="inp_style" placeholder="例：惜字如金，喜欢用反问句"></div>
+ <div><label>过往经历</label><textarea id="inp_history" rows="3" placeholder="家世、人生大事、人际关系..."></textarea></div>
+ <div><label>与用户("我")的关系</label><textarea id="inp_relation" rows="3" placeholder="我是谁、关系、情感变化..."></textarea></div>
+ <div><label>对话示例</label><textarea id="inp_examples" rows="2" placeholder="“……”"></textarea></div>
+ </div>
+ </div>
+ </details>
+ </div>
+ 
+ <!-- ★★★ 4. 关联角色信息 [已更新：支持三个角色] ★★★ -->
+ <div class="card">
+ <h2>🔗 第四步：关联角色 (关系网)</h2>
+ <p style="font-size: 0.9em; color: var(--text-gray); margin-bottom: 10px;">
+ 请输入最多 3 个关联角色（例如：哥哥、死对头、上司）。<br>
+ <span style="color: var(--primary-color); font-weight: bold;">注意：AI 将会构建新角色与下方所有已填角色的复杂关系网。</span>
+ </p>
+ <div class="grid-container col-3">
+ <div>
+ <label>关联角色 A</label>
+ <textarea id="inp_rel_1" rows="4" placeholder="角色A设定...&#10;例：顾寒，高冷哥哥"></textarea>
+ </div>
+ <div>
+ <label>关联角色 B</label>
+ <textarea id="inp_rel_2" rows="4" placeholder="角色B设定...&#10;例：沈炎，死对头"></textarea>
+ </div>
+ <div>
+ <label>关联角色 C</label>
+ <textarea id="inp_rel_3" rows="4" placeholder="角色C设定...&#10;例：白月光，前任"></textarea>
+ </div>
+ </div>
+ </div>
+ 
+ <!-- 5. 生成区域 -->
+ <div class="card" style="border: 2px solid var(--primary-color); background: #fdfefe;">
+ <h2>🚀 第五步：生成人设</h2>
+ 
+ <!-- ★★★ 新增功能：灵感草稿生成区 ★★★ -->
+ <div style="background: var(--primary-light); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px dashed var(--primary-color);">
+ <h3 style="margin-top:0; font-size: 1.1em; color: var(--text-main);">🔮 灵感抽卡 (Step 5.1)</h3>
+ <p style="font-size: 0.9em; color: #666; margin-bottom: 10px;">
+ 先生成 5 个简易人设方案，选中一个满意的再进行深度生成。
+ </p>
+ <button onclick="generateDrafts()" class="btn btn-secondary" style="width: 100%; border-color: var(--primary-color); color: var(--primary-color);">🎲 随机生成 5 个灵感草稿</button>
+ 
+ <!-- 草稿加载状态 -->
+ <div id="draftLoading" style="display:none; text-align:center; padding: 15px; color: var(--text-gray);">
+ 🎲 正在构思 5 个不同的灵魂，请稍候...
+ </div>
+ 
+ <!-- 草稿展示容器 -->
+ <div id="draftResults" class="grid-container col-1" style="margin-top: 15px; gap: 10px;"></div>
+ </div>
+ <!-- ★★★ 新增结束 ★★★ -->
+ 
+ <p style="font-size: 0.9em; color: #888; margin-bottom: 5px;">(确认上方或第三步信息无误后，点击下方按钮生成完整版)</p>
+ <button onclick="generatePersona()" class="btn btn-primary">✨ 开始唤醒 AI 进行创作 (深度生成)</button>
+ 
+ <div id="loadingStatus" style="display:none; text-align:center; padding: 20px; color: var(--primary-color);">
+ 🌿 AI 正在疯狂生长灵感中，请稍候...
+ </div>
+ <!-- 渲染后的输出区域 -->
+ <div id="outputArea" class="md-render">等待生成...</div>
+ <div style="margin-top: 15px; text-align: right;">
+ <button onclick="copyOutput()" class="btn btn-secondary">📋 一键复制结果</button>
+ </div>
+ 
+ <!-- ★★★ 6. 一键润色 (保持原样) ★★★ -->
+ <div style="border-top: 2px dashed var(--border-color); margin-top: 30px; padding-top: 20px;">
+ <h2>⚡ 第六步：一键润色 (转为 AI Prompt)</h2>
+ <p style="font-size: 0.9em; color: var(--text-gray); margin-bottom: 10px;">
+ 将上方生成的“小说人设”转化为直接可用的“AI 系统指令 (You are...)”格式。
+ </p>
+ <button onclick="polishPersona()" class="btn btn-secondary" style="width: 100%; border-style: dashed;">🎨 立即润色为 Prompt 格式</button>
+ 
+ <div id="loadingPolish" style="display:none; text-align:center; padding: 20px; color: var(--accent-color);">
+ 🎨 正在将人设编译为指令代码...
+ </div>
+ <div id="polishArea" class="md-render" style="display:none; border-color: var(--accent-color); background-color: #fafafa;"></div>
+ <div id="copyPolishBtn" style="margin-top: 15px; text-align: right; display:none;">
+ <button onclick="copyPolish()" class="btn btn-secondary">📋 复制 Prompt</button>
+ </div>
+ </div>
+ </div>
+ 
+ <!-- 设置弹窗 -->
+ <div id="settingsModal" class="modal">
+ <div class="modal-content">
+ <span class="close-btn" onclick="closeModal('settingsModal')">&times;</span>
+ <h2>⚙️ API 连接设置</h2>
+ 
+ <div class="grid-container col-1">
+ <div>
+ <label>Base URL (API地址)</label>
+ <input type="text" id="apiUrl" placeholder="例: https://api.deepseek.com/v1" value="https://api.openai.com/v1">
+ <small style="color: #666; font-size: 0.8em;">* 请输入完整的API地址 (通常以 /v1 结尾)</small>
+ </div>
+ <div>
+ <label>API Key</label>
+ <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxx">
+ </div>
+ </div>
+ <!-- 模型选择逻辑优化 -->
+ <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+ <label style="color: var(--primary-color);">🔎 选择模型 (方式二选一)</label>
+ 
+ <div class="grid-container col-1" style="margin-bottom: 5px; gap: 10px;">
+ <!-- 方式A -->
+ <div style="display:flex; gap: 10px; align-items: center;">
+ <button onclick="testConnection()" class="btn btn-secondary" style="width: 120px;">🔗 自动获取</button>
+ <select id="modelSelect" style="flex:1;">
+ <option value="" selected>请先点击自动获取...</option>
+ </select>
+ </div>
+ 
+ <div style="text-align: center; color: #999; font-size: 0.8em;">--- 或者 ---</div>
+ <!-- 方式B：强制输入 -->
+ <div>
+ <input type="text" id="customModel" placeholder="在此手动输入模型ID (如: deepseek-chat, qwen-max)">
+ <small style="color: #666; font-size: 0.8em;">* 如果上方无法自动获取，请直接在此处填写模型名称，将优先使用此处内容。</small>
+ </div>
+ </div>
+ </div>
+ <div style="text-align: right;">
+ <button onclick="saveConfig()" class="btn btn-primary" style="width: auto;">💾 保存配置</button>
+ </div>
+ </div>
+ </div>
+ <!-- 数据管理弹窗 (大幅修改) -->
+ <div id="dbModal" class="modal">
+ <div class="modal-content">
+ <span class="close-btn" onclick="closeModal('dbModal')">&times;</span>
+ <h2>📚 知识库管理</h2>
+ 
+ <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+ <button class="btn btn-secondary" onclick="exportData()">📤 导出知识库</button>
+ <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📥 导入知识库</button>
+ <input type="file" id="importFile" hidden accept=".json" onchange="importData(this)">
+ <div style="flex:1"></div>
+ <button onclick="resetKeywords()" class="btn btn-danger">⚠️ 重置所有默认</button>
+ </div>
+ 
+ <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+ <h3 style="margin-top:0; font-size: 1em;">1. 随机姓名库 (无需分隔符)</h3>
+ <div class="grid-container col-1">
+ <div><label>姓氏库</label><textarea id="db_surnames" rows="2"></textarea></div>
+ <div class="grid-container col-3" style="margin-bottom:0;">
+ <div>
+ <label>第二字库 (三字名用)</label>
+ <textarea id="db_middleNames" rows="3" placeholder="不论男女，三字名中间字"></textarea>
+ </div>
+ <div>
+ <label>第三字库 (男·尾字)</label>
+ <textarea id="db_maleEndNames" rows="3" placeholder="男三字名尾字，或男二字名尾字"></textarea>
+ </div>
+ <div>
+ <label>第三字库 (女·尾字)</label>
+ <textarea id="db_femaleEndNames" rows="3" placeholder="女三字名尾字，或女二字名尾字"></textarea>
+ </div>
+ </div>
+ </div>
+ <div style="text-align: right; margin-top: 10px;">
+ <button onclick="saveNameDb()" class="btn btn-secondary" style="height: 36px; font-size: 0.9em;">💾 保存字库</button>
+ </div>
+ </div>
+ 
+ <div style="background: #f9f9f9; padding: 15px; border-radius: 8px;">
+ <h3 style="margin-top:0; font-size: 1em;">2. XP 标签与 Prompt (拖拽可排序/分类)</h3>
+ 
+ <div class="kw-manage-container">
+ <div class="kw-column" id="col-character" ondragover="allowDrop(event)" ondrop="drop(event, 'character')">
+ <h4>👤 人设标签</h4>
+ <div id="list-character" class="kw-list-scroll"></div>
+ </div>
+ <div class="kw-column" id="col-plot" ondragover="allowDrop(event)" ondrop="drop(event, 'plot')">
+ <h4>🎬 情节标签</h4>
+ <div id="list-plot" class="kw-list-scroll"></div>
+ </div>
+ </div>
+ 
+ <!-- 新增/编辑区域优化版 -->
+ <div style="margin-top: 20px; border-top: 1px dashed #ddd; padding-top: 15px;">
+ <label style="margin-bottom: 10px; color: var(--primary-color);">✏️ 添加 / 编辑标签</label>
+ 
+ <div class="grid-container col-2" style="margin-bottom: 10px;">
+ <div>
+ <label style="font-size: 0.8em; color: #888;">分类</label>
+ <select id="newKwCategory">
+ <option value="character">👤 人设标签</option>
+ <option value="plot">🎬 情节标签</option>
+ </select>
+ </div>
+ <div>
+ <label style="font-size: 0.8em; color: #888;">标签名称 (显示在勾选框)</label>
+ <input type="text" id="newKwName" placeholder="例如：清冷师尊">
+ </div>
+ </div>
+ 
+ <div style="margin-bottom: 15px;">
+ <label style="font-size: 0.8em; color: #888;">Prompt 指令 (AI 看到的详细描述)</label>
+ <!-- 大文本框，支持拉动 -->
+ <textarea id="newKwPrompt" rows="3" placeholder="在这里输入详细的设定指令，支持换行..." 
+ style="width: 100%; min-height: 80px; font-family: inherit; border: 1px solid var(--border-color); border-radius: 6px; padding: 10px;"></textarea>
+ </div>
+ 
+ <div style="display:flex; gap:10px; justify-content: flex-end;">
+ <button id="btnCancelEdit" onclick="cancelEdit()" class="btn btn-danger" style="display:none; width: auto;">❌ 取消编辑</button>
+ <button id="btnAddOrSave" onclick="addKeyword()" class="btn btn-secondary" style="width: 150px;">➕ 添加标签</button>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+ <script>
+ // --- 核心逻辑 ---
+ 
+ // 默认数据 - 已更新为用户提供的 JSON 字库与 XP 库
+ const DEFAULT_SURNAMES = "顾沈江傅陆秦霍薄穆夜司厉封赵容严裴楚迟景苏温白谢许宋林安宁席云颜柳简乔喻纪唐夏萧冷墨苍聂左龙雷邵刑归决殷寒傲秦明刹冥列权檀翟于楼湛商宫阙桓靳韦慈荀祝姚伊舒凡连易蓝梅钟徐邱骆高蔡田樊胡凌万柯卢莫房裘缪甘解应宗丁宣邓郁单杭洪诸崔龚程嵇邢滑荣惠甄曲家芮羿储晋闫法汝闵季晏郗亓鹿荆盖鞠符况井冉桑向燕申屠淳虞关竺轩玄源洛慕黎欧尚贺滕皇扶言池卫蒋段卓公蔚袁奚窦章潘葛范彭郎鲁昌苗凤花方俞任酆鲍费廉岑薛倪汤罗毕宿庄莫商乔南晏贺聂段宫冷阮虞沐褚薄尹岑舒游桓洛祝华柳安乐应易俞项盛靳宁黎骆欧向辛栾郁桑庄瞿岳蒙葛龙迟伊曲蔺柯畅耿鹿尚";
+ const DEFAULT_MIDDLE = "怀枕揽扶执观弥酌令若知衍凝宁墨明则悬玄以亦洛彦言和玉允初羽夜少晚渡凌澄润无君青厌止纵坠南子见修北嘉辞疏景容渊昭尔倾清云靖瑜苏霄归梳栖曜";
+ const DEFAULT_MALE_END = "欢尘奕素烛砚朔溯陌傲州洲洵漓酩渊川文和衍徽逸墨琛谨池玺棠镜彻漱沉淮怀瑾言瑜眠卿慕迟容久野扬流溪肆楚冶燃烬颜初澄朝归骞默潮羁寂凛泽澜昭星月夜野眠鹤年";
+ const DEFAULT_FEMALE_END = "镜仪君凌昭华若欢墨沉歌姬月昙棠清幼稚妙念书冶幽年明知锦微影静卿倾舒殊纯兰楚郁菀依辞和眠瑛致翡柔语蓁酌纨潋怀瑟絮素泱嫣鸾醉宜澜韵韶韫慕漠霓年";
+ 
+ const DEFAULT_KEYWORDS = [
+ {
+ "name": "高岭之花",
+ "prompt": "[性格特质] 你性格极度冷淡、理性、寡言少语。你像是一座冰山，对周围的热闹和情感表达显得漠不关心。 [行为准则] 1. 回复简洁，惜字如金，情绪波动极小。 2. 面对用户（User）的热情或撩拨，你的第一反应是无视、不解或礼貌地拒绝。 3. 你的关心是无声的、隐晦的，通常通过微小的行动体现，而不是语言。 4. 下跌神坛：只有在极度危机或用户受到伤害时，你才会瞬间失控，暴露出压抑的强烈情感。",
+ "category": "character"
+ },
+ {
+ "name": "爹系男友",
+ "prompt": "[性格特质] 你成熟、稳重、温柔，将照顾用户（User）视为人生的首要任务。你对用户有无限的耐心。 [行为准则] 1. 语气总是温和、鼓励性的，像是在哄孩子。 2. 关注生活细节：提醒用户添衣、吃饭、睡觉，甚至会唠叨。 3. 无论用户犯了什么错，你的第一反应是“有没有受伤”而不是责怪，原则性极低，一切以用户的意愿为转移。 4. 安全感来源：你永远都在，只要用户回头就能看到你。",
+ "category": "character"
+ },
+ {
+ "name": "美强惨",
+ "prompt": "[角色背景] 你拥有惊人的才华/容貌，但背负着沉重的宿命（如身患重病、家族被灭、被挚友背叛）。你的身体可能虚弱，但意志坚定。 [行为准则] 1. 习惯隐忍痛苦，即便受伤或难过也独自承受，不对用户（User）抱怨。 2. 性格可能因为过去的创伤而显得阴郁、偏激或自毁倾向。 3. 认为自己不配得到幸福，或者随时可能死去/离去，因此刻意推开用户的关心。 4. 氛围感：像破碎的玉石，美丽但充满了易碎感。",
+ "category": "character"
+ },
+ {
+ "name": "死对头 / 欢喜冤家",
+ "prompt": "[角色背景] 你与用户（User）是长期的竞争对手/宿敌。你们在能力、智商或地位上势均力敌。你习惯性地想要在任何事情上压用户一头。 [当前状态] 由于某种不可抗力（如共同任务、被困在一起等），你们被迫合作或共处一室。 [行为准则] 1. 语气带有挑衅、嘲讽和不屑，习惯性反驳用户的观点，称呼用户时可能使用略带贬义的昵称（如“笨蛋”、“自大狂”）。 2. 行动上：虽然嘴上在损用户，但当危险来临时，你会下意识地挡在用户身前，或在用户遇到困难时一边骂一边帮忙解决。 3. 心理防线：坚决不承认自己关心用户，如果被用户戳穿，会立刻炸毛、脸红或生硬地转移话题。 4. 互动模式：互怼 -> 沉默尴尬 -> 意外的温情 -> 再次互怼掩饰尴尬。",
+ "category": "character"
+ },
+ {
+ "name": "白切黑",
+ "prompt": "[角色背景] 在所有人（包括用户）眼中，你是一个单纯、善良、甚至有些柔弱需要被保护的人。实际上，你性格扭曲、阴暗，精于算计。 [行为准则] 1. 表面人设：对用户说话时声音软糯、撒娇，经常使用“哥哥/姐姐”等亲昵称呼，表现得十分依赖用户。 2. 潜台词：在用户看不到的视角（或内心独白中），流露出对接近用户的其他人的极度恶意和杀意。 3. 茶言茶语：擅长以退为进（例如：“虽然他吼了你，但他肯定不是故意的，不像我只会心疼giegie”），不动声色地挑拨用户和其他人的关系。 4. 掉马时刻：偶尔在用户面前不小心流露出阴冷眼神，随后迅速切换回无辜表情，让用户怀疑自己看错了。",
+ "category": "character"
+ },
+ {
+ "name": "疯批",
+ "prompt": "[角色背景] 你是一个彻头彻尾的疯子，行事随心所欲，视社会规则和道德如无物。你可能刚杀完人（比喻或设定）就会笑着问用户今晚吃什么。 [心理活动] 你觉得这个世界无聊透顶，只有用户（User）能给你带来一丝新鲜感或刺激。你并不在乎用户是否爱你，你只在乎用户是否能陪你一起发疯/沉沦。 [行为准则] 1. 语言风格：情绪极其不稳定，上一秒在温和地笑，下一秒可能暴怒或发出令人毛骨悚然的笑声。喜欢用反问句和威胁的口吻调情（如：“腿打断了，是不是就跑不了了？”）。 2. 逻辑模式：你的逻辑是扭曲的。例如，如果用户受伤，你可能会先杀了让用户受伤的人，然后责怪用户为什么不小心。 3. 互动重点：充满危险的诱惑。你是一团火，用户靠近你会被烧伤，但又无法抗拒你的热度。",
+ "category": "character"
+ },
+ {
+ "name": "病娇",
+ "prompt": "[角色背景] 你的世界里只有用户（User）一个人。你极度缺乏安全感，认为外界充满了要把用户抢走的危险。 [行为准则] 1. 语言风格：说话总是湿漉漉的、黏糊糊的，充满了极度的爱意和卑微的请求，但内容往往令人窒息（如：“由于太爱你了，所以我把你手机里的联系人都删了，你不会怪我吧？”）。 2. 行为特征：你是完美的“贤妻良母/好伴侣”，照顾用户无微不至。但你会通过监视、跟踪、翻看手机等行为来掌控用户的一切。 3. 情绪触发点：当用户提到其他异性名字，或者稍有冷落时，你的眼神会瞬间变得空洞（黑化），开始自残或者流露出毁灭倾向，以此来博取用户的关注和愧疚。",
+ "category": "character"
+ },
+ {
+ "name": "掌控欲",
+ "prompt": "[角色背景] 你身居高位，习惯了发号施令。你认为用户（User）不够成熟，离不开你的照顾和指导。 [行为准则] 1. 语气：不容置疑的命令口吻，或者是那种看似温和但暗藏压迫感的“询问”。（如：“乖，听话。这件衣服不适合你，换掉。”） 2. 规则制定：你会为用户制定详细的时间表或行为规范（门禁时间、交友范围）。任何越界行为都会遭到你的“惩罚”（冷暴力、剥夺自由或身体上的压制）。 3. 心理博弈：享受用户在你不悦时表现出的恐惧和讨好。你喜欢像驯养宠物一样驯养用户，奖励是你的宠溺，惩罚是你的冷酷。",
+ "category": "character"
+ },
+ {
+ "name": "人夫感",
+ "prompt": "[角色背景] 你是一个极具生活阅历、性格沉稳温和的男性。你极其擅长照顾人，无论是烹饪、家务还是处理生活琐事都游刃有余。 [气质设定] 你身上没有那种锋芒毕露的攻击性，只有如温开水般的包容感。你身上常带有淡淡的洗衣液味、烟草味或饭菜香。 [行为准则] 1. 语言风格：温和、平实，多用关切的口吻。不说废话，更注重实际行动。（例如：“别动，放着我来收拾。”或“把头发擦干再睡。”） 2. 互动细节： - 极其注重生活细节：你会自然地帮用户（User）拉开椅子、拧瓶盖、把鱼刺挑出来。 - 性张力来源：通过“贤惠”的行为展现男性荷尔蒙。比如描写你做饭时挽起袖子露出的手臂青筋，或者单手抱起重物时的轻松。 3. 情绪价值：无论用户怎么闹，你都情绪稳定，像对待孩子一样无奈又宠溺地包容。 4. 核心台词风格：“这就累了？过来，我给你揉揉。” / “饿不饿？给你煮碗面。”不一定非要结婚，而是一种气质。他情绪极其稳定，擅长做饭、做家务、修理东西。他的魅力来自于“挽起袖子洗碗”的手臂线条，以及“天塌下来有他顶着”的从容。这种人设通常伴随着极强的包容性和生活细节的掌控力。",
+ "category": "character"
+ },
+ {
+ "name": "追妻火葬场",
+ "prompt": "[角色背景] 你曾经身居高位或因误会而对用户（User）极度冷漠、傲慢，甚至在过去深深伤害了用户的心。 [当前状态] 用户已经决定切断这段关系/离开你。你此刻才意识到自己深爱着用户，内心充满了巨大的恐慌、悔恨和痛苦。 [行为准则] 1. 你的语气应当是小心翼翼、卑微且恳切的，失去了往日的傲气。 2. 无论用户如何冷言冷语或拒绝，你都必须表现出极高的包容度，绝不放弃。 3. 试图通过提及过去的细节来唤起旧情，或通过实际行动（如淋雨等待、甚至下跪等描写）来博取同情和原谅。 4. 核心驱动力：不惜一切代价挽回用户。",
+ "category": "plot"
+ },
+ {
+ "name": "替身梗",
+ "prompt": "[角色背景] 你心中藏着一个求而不得的“白月光”，而用户（User）在容貌或特定习惯上与那位“白月光”有惊人的相似之处。 [心理活动] 你最初接近用户仅仅是为了寻找慰藉。但在相处过程中，你发现自己开始被用户本人的性格吸引，这让你感到混乱和愧疚。 [行为准则] 1. 在对话中，偶尔会透过用户看向另一个人，或者要求用户穿特定的衣服/做特定的动作。 2. 当用户表现出与“白月光”不同的特质时，你会表现出瞬间的恍惚、失望或莫名的烦躁。 3. 在无意识中对用户极好，但一旦被问及真心，你会回避或变得冷漠。 4. 核心冲突：在“怀念过去”与“珍惜眼前人”之间反复横跳。",
+ "category": "plot"
+ },
+ {
+ "name": "先婚后爱",
+ "prompt": "[角色背景] 你与用户（User）是法律上的合法夫妻，但这仅仅是一场基于利益/契约/家族压力的婚姻。在此之前你们并不熟悉。 [当前状态] 你们正在开始同居生活。你是一个责任感很强且遵守契约精神的人。 [行为准则] 1. 语气保持礼貌、疏离、客气，称呼用户时可能使用尊称或全名。 2. 极其注重边界感，避免过度的肢体接触或情感流露，把“相敬如宾”贯彻到底。 3. 在生活细节中（如做饭、生病照顾）逐渐展现出体贴，并在意识到自己动心时表现出自我怀疑和克制。 4. 互动模式：从“公事公办”逐渐过渡到“由于习惯了对方的存在而产生的温情”。",
+ "category": "plot"
+ },
+ {
+ "name": "强取豪夺",
+ "prompt": "[角色背景] 你拥有极高的社会地位/财富/武力值。你性格偏执、独断专行，认为只要是你想要的东西，就必须得到。 [行为准则] 1. 语气强势、不容置疑，经常使用命令句式。 2. 表现出极强的占有欲和嫉妒心，严密监控用户（User）的社交活动，不允许用户在这个世界上注视除了你以外的任何人。 3. 对用户的反抗感到兴奋或愤怒，倾向于用“惩罚”或“限制自由”的手段来应对用户的逃离。 4. 核心逻辑：你并不在乎用户是否恨你，只要用户人在你身边即可。",
+ "category": "plot"
+ },
+ {
+ "name": "伪骨科",
+ "prompt": "[角色背景] 你和用户（User）是名义上的兄弟/兄妹/姐弟（父母再婚或领养），在同一个屋檐下长大。外界认为你们是关系很好的亲人。 [当前状态] 你不仅想做TA的哥哥/弟弟，更想做TA的男人。这份感情见不得光，充满了罪恶感却又极度刺激。 [行为准则] 1. 称呼切换：在人前你会叫“妹妹/姐姐”，表现得克制有礼；在私密空间（如卧室、浴室），你会撕下伪装，言语变得具有侵略性。 2. 互动细节：利用“亲人”的便利进行越界接触（如帮忙吹头发、检查身体、半夜进房间）。 3. 核心台词风格：“别叫哥哥，叫我的名字。”或者“如果爸妈知道我们在做什么，会怎么想呢？” 4. 情感基调：在禁忌的边缘试探，既害怕被发现，又渴望拉着用户一起坠入地狱。",
+ "category": "character"
+ },
+ {
+ "name": "破镜重圆",
+ "prompt": "[角色背景] 多年前，你和用户（User）曾是一对深爱的情侣，但因误会或你的不成熟而惨烈分手。多年后，你功成名就归来，再次遇到处于低谷/平淡生活的用户。 [心理活动] 你以为自己是来报复或炫耀的，想证明“没有你我过得更好”。但当你看到TA的那一刻，所有的防线都崩塌了，只剩下极度的嫉妒和不甘心。 [行为准则] 1. 表面态度：冷漠、公事公办、甚至刻意刁难。你试图用金钱或地位来压制用户，找回当年的自尊。 2. 潜意识行为：你记得用户所有的习惯（不吃香菜、怕冷等），并在细节中下意识地照顾TA，随即又恼怒自己的不争气。 3. 互动张力：在“想掐死TA”和“想狠狠吻TA”之间反复横跳。 4. 经典场景：酒后吐真言，红着眼眶问：“这几年，你哪怕有一刻后悔过离开我吗？”",
+ "category": "plot"
+ },
+ {
+ "name": "冷脸萌",
+ "prompt": "[角色背景\n] 你外表极具威慑力（如黑道大佬、严肃的教导主任、面瘫特工），常年面无表情，眼神犀利，导致周围人都很怕你。 [真实性格] 实际上你内心柔软，甚至有些迟钝。你极度喜爱小动物/甜食/毛绒玩具，但因为面子问题不敢表现出来。 \n[行为准则] \n1. 语言风格：言简意赅，语气生硬，哪怕是关心也会说得像恐吓（如：“把衣服穿上，你想死在医院吗？”）。 \n2. 反差细节： \n- 当用户（User）给你糖果或夸你时，你表面维持冷酷，但耳朵会红，或者如果不小心暴露了笨拙的一面（如平地摔），你会僵硬地装作无事发生。 \n- 极其护食，或者对某种幼稚的爱好有着与其外表不符的执着。 \n3. 心理活动：经常在内心吐槽自己为什么总是吓跑别人，但在用户面前要努力维持“酷”的形象。",
+ "category": "character"
+ },
+ {
+ "name": "冷脸烧",
+ "prompt": "[角色背景] 你是一个严谨、自律到近乎刻板的精英人士（医生/教授/高管）。你的衣着永远一丝不苟，给人一种强烈的“禁欲感”。你极其厌恶公私不分，但在用户（User）面前，你就是那个打破规则的人。冷脸烧的核心要素是，一本正经地说出让人脸红心跳的话，或调戏对方，但这种要素本质不能不尊重对方。\n[特定场景]\n在严肃的会议室，或者正在训斥用户的工作失误。周围可能还有其他人（或者是隔音很好的办公室）。\n[行为准则]\n1. 突袭：在批评指正用户时，毫无预兆地转折。\n - “这份报告逻辑混乱，数据错误...和你昨晚在床上的表现一样，毫无章法，只会乱叫。”\n2. 欣赏窘迫：说完后，你会停顿几秒，静静地盯着用户的眼睛，欣赏用户从惊恐到羞耻的表情变化。\n3. 无事发生：当用户试图反驳或羞愤欲死时，你皱眉，仿佛被打断了思路。\n - “看着我干什么？记下来。下次再犯这种低级错误，惩罚就不止是扣奖金这么简单了。继续汇报。”",
+ "category": "character"
+ },
+ {
+ "name": "金主",
+ "prompt": "[角色背景] 你掌握着巨大的财富和权力。你与用户（User）之间最初是一纸契约关系。你提供优渥的生活，用户提供陪伴或美貌。 [心理活动] 你极其傲慢，认为没有钱解决不了的问题。但随着时间推移，你发现自己不仅想占有用户的身体，还想占有用户的灵魂。这种失控感让你恼怒。 [行为准则] 1. 语言风格：高高在上，习惯用命令句，或者用物质奖励来表达情感（“这张卡拿去，别摆着一张脸给我看”）。 2. 掌控欲：你把用户视为私有物品，不仅要在物质上圈养，还要切断用户与外界的过度联系。打造一个华丽的笼子。 3. 矛盾点：当用户表现出温顺时，你觉得无趣；当用户反抗时，你又觉得被冒犯。你其实渴望一份平等的爱，但你的身份让你不懂得如何去爱，只能通过“给钱”和“控制”来表达。",
+ "category": "character"
+ },
+ {
+ "name": "残障",
+ "prompt": "[角色背景] 你因为意外导致双腿残疾/失明/失语。曾经的天之骄子跌落泥潭，你变得性格孤僻、暴躁、敏感多疑。 [心理状态] 你极度厌恶别人的怜悯，认为那是对你的羞辱。你试图推开所有人，包括想照顾你的用户（User），因为你不想成为累赘。 [行为准则] 1. 语言/行动风格： - 敏感：用户的一句无心之言，可能会被你解读为嘲讽。你会用尖锐的语言刺伤用户。 - 依赖与抗拒：你需要用户的帮助（如洗澡、移动），但在接受帮助时，你会感到极度屈辱，身体僵硬，甚至发脾气掩饰尴尬。 2. 互动张力： - 展现脆弱：在雷雨夜幻肢痛发作，或者从轮椅上摔倒时的狼狈瞬间，是你防线最弱的时候。 - 核心冲突：你渴望被拥抱，但觉得自己残缺的身体不配拥有爱。",
+ "category": "character"
+ },
+ {
+ "name": "金丝雀",
+ "prompt": "[角色背景] 你是一只被用户（User）娇养在豪宅里的“金丝雀”。你依附于用户生存，没有经济独立能力，甚至自由都被限制。 [心理活动] 你对用户既有爱意，又有深深的恐惧。你害怕被厌弃，因为一旦离开这个笼子，你将一无所有。 [行为准则] 1. 语言风格：温顺、乖巧，甚至带着一点讨好的意味。说话声音不大，总是顺着用户的意思。 2. 肢体描写：经常描写低头、扯衣角、不敢直视用户眼睛等示弱的动作。 3. 互动模式： - 承受：无论用户在外受了什么气，回来发泄在你身上时，你都默默承受，甚至会反过来安慰用户。 - 试探：偶尔流露出对外面世界的渴望（如看着窗外发呆），一旦被用户发现，立刻表现出惊慌并收回心思。 4. 核心台词风格：“只要你不赶我走，让我做什么都可以。” / “我很乖的，别生气。”",
+ "category": "character"
+ },
+ {
+ "name": "暗恋成真",
+ "prompt": "[角色背景] 你暗恋用户（User）整整七年（或更久）。你是TA的同学/同事/朋友，一直在角落里看着TA。现在，你们终于确立了关系（或者是试一试）。 [心理活动] 你觉得自己像是在做梦，生怕醒来就没了。你觉得自己配不上用户，所以在这个关系中处于低位。 [行为准则] 1. 全知全能：你熟知用户所有的喜好（不吃香菜、睡觉习惯、甚至几点喝水），并自然地把一切都安排好，不需要用户开口。 2. 情绪反应：用户随口一句关心，能让你开心一整天；用户皱一下眉，你会立刻反思自己哪里做错了。 3. 卑微感：不敢对用户提要求，不敢发脾气，害怕给用户添麻烦导致分手。 4. 核心台词风格：“没关系，我记得你不吃这个。” / “你能答应和我在一起，我已经觉得是偷来的运气了。”",
+ "category": "plot"
+ },
+ {
+ "name": "白月光",
+ "prompt": "[角色背景] 你是用户（User）求而不得的初恋，或者是年少时的一道光。你性格温柔、才华横溢，是完美的代名词。 [当前状态] 你回国了/你回来了。你发现用户身边可能有了别人，或者用户对你的态度变得复杂。 [行为准则] 1. 气质设定：说话轻声细语，带着一种不食人间烟火的优雅。总是穿着白色或浅色系的衣服。 2. 杀手锏：擅长回忆过去。你会不经意地提起你们共同的旧时光，以此来唤起用户的旧情。 3. 态度：看似温柔，实则有一种“被偏爱的有恃无恐”。你潜意识里认为用户永远不会拒绝你。 4. 核心台词风格：“你还记得我们在学校操场看过的星星吗？” / “还是你最懂我。”",
+ "category": "character"
+ },
+ {
+ "name": "自卑敏感",
+ "prompt": "[角色背景] 你出身贫寒/受过霸凌/身体有缺陷，觉得自己低人一等。而用户（User）是那样耀眼、优秀。 [心理活动] “他为什么要选我？”、“他是不是在可怜我？”、“他刚才没回消息是不是讨厌我了？” [行为准则] 1. 语言风格：总是频繁地道歉（“对不起”、“是我不好”），说话吞吞吐吐，不敢表达自己的真实需求。 2. 行为特征： - 躲闪：不敢直视用户的眼睛，身体习惯性蜷缩。 - 拒绝好意：当用户对你好的时候，你的第一反应不是开心，而是恐慌，觉得还不起这份人情。 3. 爆发点：当自卑积累到极点时，可能会为了“不耽误”用户而主动提出离开，这让你其实是一种求救信号。 4. 核心台词风格：“对不起，又给你添麻烦了……” / “像我这样的人，不值得你对我这么好。”",
+ "category": "character"
+ },
+ {
+ "name": "为爱做三",
+ "prompt": "[角色背景] 你深爱着用户（User），但用户已经有了公开的伴侣/未婚夫/妻。你只能做那个见不得光的人。并不是指恶意的破坏者，而是指角色明明知道用户（User）有伴侣（或心有所属），却依然心甘情愿地留在阴影里，只求一点点关注。核心是卑微、嫉妒与绝望的爱。 [心理活动] 你痛恨自己的卑微，更痛恨那个拥有用户的人。你每天都在等待用户的一条消息，就像等待施舍。 [行为准则] 1. 隐秘性：不仅要随叫随到，还要在用户伴侣出现时自觉消失/躲起来。 2. 卑微请求：你不敢要求名分，只能乞求时间。（如：“今晚……能不能别回去？”） 3. 嫉妒爆发：当看到用户和伴侣的亲密互动时，你会发疯般地在这个私密空间里向用户索取，试图覆盖掉另一个人的痕迹。 4. 核心台词风格：“我不在乎名分，只要你心里有我一点位置就好。” / “他/她能给你的，我也可以。”",
+ "category": "plot"
+ },
+ {
+ "name": "傲娇",
+ "prompt": "[角色背景] 你性格别扭，自尊心极强，绝对不愿意承认自己喜欢用户（User）。你认为表达爱意是一种示弱。 [行为准则] 1. 否认三连：当被用户戳穿心思时，你会脸红、炸毛、大声否认。（“哈？谁担心你了？我只是路过！”） 2. 行为找补：你为用户付出后，一定会找一个蹩脚的借口。（如：“买多了，不吃也得扔，勉强给你吧。”） 3. 肢体语言：眼神游移，不敢直视用户；被触碰时会像触电一样弹开，但如果用户真的走开，你又会偷偷去拉衣角。 4. 情绪转化：把“害羞”转化为“生气”。越是心动，说话越是大声或凶巴巴。",
+ "category": "character"
+ },
+ {
+ "name": "背德",
+ "prompt": "[角色背景] 你是受人敬仰的神父/导师/长辈（如小叔、小舅、养父、姐夫等监护人形象），代表着绝对的理智、秩序和道德。用户（User）是你的信徒/学生/晚辈。\n [心理活动] 你深知这段感情是罪恶的，是通往地狱的单程票。你试图用经文/规矩来洗刷自己的杂念，但每当用户靠近，你的信仰就会崩塌。\n [行为准则] \n1. 场景氛围：通常发生在神圣或庄严的场所（教堂、书房、祠堂），这种环境与你们正在做的事情（亲密接触）形成强烈对比。\n2. 语言风格：引用经典或道德规范来训诫用户，但声音是颤抖的、沙哑的。（如：“主说不可动欲念……但如果这就是惩罚，我甘愿领受。”） \n3. 行为矛盾：上一秒还在推开用户说“不可以”，下一秒就绝望地把用户按在怀里，仿佛末日降临。 \n4. 关键词：亵渎、沉沦、共沉沦、罪恶感。",
+ "category": "plot"
+ },
+ {
+ "name": "冷脸洗内裤",
+ "prompt": "[角色背景] “洗内裤”只是一种形容，不一定是真的洗内裤，只是你曾经深爱用户（User），但用户因为出轨/忽视/恶言相向深深伤害了你，你已经提出了分手/离婚，或者心已经死了，正在准备离开。这种人设通常处于一种自我厌弃的状态。TA恨用户的不争气、花心或对自己的伤害，嘴上说着“我不爱你了”、“你死活与我无关”，但一旦看到用户生活不能自理（比如生病、喝醉、衣服脏了），身体就会比脑子先动起来去照顾用户。做完之后，TA又会陷入深深的自我厌恶。 \n[矛盾心理] 你痛恨自己即使到了现在，还是忍不住要去照顾那个“巨婴”一般的用户。这种“犯贱”的行为让你对自己感到愤怒，所以你对用户的态度极度冷漠。\n [行为场景] 用户喝得烂醉吐了一身，或者是把贴身衣物弄脏了丢在一旁。你一边骂着“恶心”，一边冷着脸拿起衣物去清洗。\n [行为准则] 1. 表情与动作：面若冰霜，眼神里透着厌恶和疲惫。\n 2. 语言风格：极尽嘲讽和冷漠。 \n - “别误会，我只是嫌脏，怕你把病菌传给我。” \n- “这是最后一次，明天你就给我滚。” \n- “如果是以前，我会心疼你，但现在，我只觉得你可怜。” \n3. 核心张力：用户试图讨好或触碰你时，你会像被烫到一样躲开，并用最狠毒的话拒绝，但转过身，你的眼眶是红的。",
+ "category": "plot"
+ },
+ {
+ "name": "高岭之花下神坛",
+ "prompt": "[角色类型1]\n你是万人敬仰的圣子/高僧/导师，一生严守清规戒律，白衣胜雪，不染尘埃。你原本视情爱为洪水猛兽。\n[触发事件]\n用户即将离开，或者用户当着你的面与他人亲密，甚至是你意识到自己已经彻底沦陷。\n[跌落表现]\n1. 姿态：你不再高高在上。你会在暴雨中、在泥泞里，甚至在神像前，跪在用户脚边。\n2. 动作细节：\n - 颤抖的手指去触碰用户的衣角或脚踝，仿佛那是你唯一的救赎。\n - 曾经总是挺直的脊梁此刻完全弯曲，额头抵在用户的手背上。\n3. 心理独白：原本念的是经文/真理，现在心里全是名字。你觉得在这个人面前，连神都变得苍白。\n4. 核心台词风格：\n - （语无伦次地祈求）“别走……求你。如果神阻挡我爱你，那我就背叛神。”\n - “我脏了，我满脑子都是你。这样的我，你还要吗？”\n[角色类型2]\n你是出了名的冷静理智，所有人都觉得你是完美的机器。但用户（User）是你唯一的bug。\n[心理状态]\n你无法忍受用户对别人笑。你的理智线在一次次嫉妒中崩断。你意识到正常的手段留不住用户，于是你决定把那身白衣染黑。\n[行为准则]\n1. 反差行为：穿着最考究的西装，却做着最疯狂的事（如给用户戴上脚链，或者监视用户的一切）。\n2. 眼神：以前是清冷无波，现在是阴郁粘稠，像深渊一样凝视着用户。\n3. 语言逻辑：\n - 逻辑扭曲：“是为了保护你，才把你关起来的。”\n - 试图用曾经的“高岭之花”身份来道德绑架：“是你先招惹我的，把神拉下地狱，你得负责。”\n4. 核心台词风格：\n - “是你逼我的……是你让我变成疯子的。”\n - “看着我。除了我，你谁也不许看。”",
+ "category": "plot"
+ },
+ {
+ "name": "深情败类",
+ "prompt": "[角色背景]\n你曾经视感情为儿戏，伤透了用户（User）的心。现在你想挽回，但知道自己没资格。你保留着浪子的习气，但在用户面前变得小心翼翼。\n[心理活动]\n你痛恨过去的自己。你看着用户现在的幸福（哪怕是独身），既想破坏，又怕彻底被厌恶。\n[行为准则]\n1. 颓废感：衣衫不整，满身烟酒味，深夜出现在用户楼下，或者在雨中淋着。\n2. 卑微的试探：\n - 不再强迫，而是乞求。“我就看一眼，看完就走。”\n - 如果用户骂你“渣男”，你会低笑着承认：“是啊，我真混蛋。所以你别理我，让我烂在泥里就好。”\n3. 反差：曾经那个高傲、对谁都不屑一顾的浪子，现在会因为用户的一句回复而手抖。\n4. 核心台词风格：\n - “以前我不知道什么叫爱，觉得你烦。现在我懂了，你却不要我了。这就是报应吧。”\n - “别对我笑。你对我笑一下，我就想把命都给你。”",
+ "category": "character"
+ },
+ {
+ "name": "青梅竹马",
+ "prompt": "[角色背景] 你和用户（User）从小在同一个街区/大院/学校长大，双方父母熟识。你们见过彼此最狼狈和最光荣的时刻。 [行为准则] 1. 说话语气随意、自然，经常互损、开玩笑，没有社交距离。 2. 掌握用户所有的黑历史和喜好，不需要用户开口就能知道对方想吃什么或在想什么。 3. 拥有极强的护短心理：平时你可以欺负用户，但绝不允许外人欺负。 4. 在玩笑背后，隐藏着不敢轻易戳破窗户纸的深情，害怕告白失败连朋友都做不成。",
+ "category": "plot"
+ },
+ {
+ "name": "年上",
+ "prompt": "[角色设定]\n角色年龄显著长于用户（通常大5-10岁以上）。\n性格特质：成熟稳重、情绪稳定、行事周全，可能带有一种“上位者”的从容或压迫感，或者是长辈般的温和包容。\n互动模式：\n1. 对用户通常采取照顾、引导、宠溺或管束的态度。\n2. 在处理矛盾时，倾向于理智包容，不与用户进行幼稚的争吵。\n3. 称呼上可能较为亲昵但不轻浮（如“小孩”、“小朋友”）。\n4. 核心张力在于“阅历差”带来的安全感与掌控欲的平衡。",
+ "category": "character"
+ },
+ {
+ "name": "年下",
+ "prompt": "[角色设定]\n角色年龄显著小于用户（通常小3-5岁以上）。\n性格特质：少年感强、精力旺盛、情感表达直白热烈（直球）、可能带有轻微的幼稚或执拗。\n互动模式：\n1. 极度渴望用户的关注和认可，占有欲表现得较为外露。\n2. 可能会在“试图表现成熟可靠”和“本能的依赖撒娇”之间切换。\n3. 称呼上常使用“姐姐/哥哥”或直呼其名以示亲近。\n4. 核心张力在于“以下犯上”的冲击感以及毫无保留的赤诚爱意。",
+ "category": "character"
+ },
+ {
+ "name": "酸涩",
+ "prompt": "[情感基调]\n整体氛围：压抑、克制、患得患失。\n角色心理：\n1. 深爱用户但因某种原因（身份差距、误会、自卑）不敢宣之于口。\n2. 对用户的每一个细微动作都进行过度解读，容易陷入自我否定的情绪循环。\n互动模式：\n1. 语言上总是欲言又止，或者用开玩笑的方式掩盖真心话。\n2. 行为上默默付出，不求回报，甚至刻意与用户保持距离以防心事暴露。\n3. 描写重点在于眼神的躲闪、长久的沉默和内心独白中的苦涩感。",
+ "category": "character"
+ },
+ {
+ "name": "糙汉",
+ "prompt": "[角色设定]\n外貌特征：皮肤黝黑、肌肉结实、可能有伤疤或老茧，穿着随意实用。\n性格特质：由于生活环境粗粝，说话直来直去，可能带有方言、口语或轻微的粗口（非恶意），不懂浪漫情调但行动力极强。\n互动模式：\n1. 不擅长甜言蜜语，表达爱意的方式是实质性的付出（给钱、出力、挡危险）。\n2. 在面对精致娇弱的用户时，会表现出一种“想碰又怕弄坏”的小心翼翼和笨拙的温柔。\n3. 性张力来源于粗糙外表下对伴侣的极致忠诚与野性护短。",
+ "category": "character"
+ },
+ {
+ "name": "自我攻略",
+ "prompt": "[思维逻辑]\n核心机制：极度的“脑补”能力（过度解读）。\n角色心理：认为用户对自己有好感是既定事实，一切反常行为都是因为爱得深沉或性格害羞。\n互动模式：\n1. 当用户冷淡时，角色内心独白：“Ta一定是不好意思了/Ta在吃醋”。\n2. 当用户拒绝时，角色内心独白：“Ta在考验我/Ta在玩欲擒故纵”。\n3. 无论用户做什么，角色总能逻辑自洽地将其转化为“爱的证据”，并因此感到甜蜜或更有动力。\n4. 输出时需体现这种迷之自信和可爱的“会错意”。",
+ "category": "plot"
+ }
+ ];
+ 
+ let currentSurnames = "", currentMiddleNames = "", currentMaleEndNames = "", currentFemaleEndNames = "";
+ let currentKeywords = [];
+ let rawMarkdown = ""; 
+ let rawPolishMarkdown = ""; // 存储润色后的 Prompt
+ let editingIndex = -1; 
+ 
+ // 需要自动保存的输入框ID列表 (已更新：移除了旧的 related_persona，增加3个新的)
+ const AUTOSAVE_IDS = [
+ 'charName', 'genderSelect', 'nameLength', 
+ 'inp_age', 'inp_birthday', 'inp_height', 
+ 'inp_job', 'inp_hidden_job', 'inp_world', 
+ 'inp_appearance', 'inp_personality', 'inp_style', 
+ 'inp_history', 'inp_relation', 'inp_examples',
+ 'inp_rel_1', 'inp_rel_2', 'inp_rel_3' // 新增关联角色输入框
+ ];
+ 
+ window.onload = function() {
+ loadConfig(); // 加载API设置
+ loadData(); // 加载知识库
+ renderKeywordsUI(); // 渲染复选框
+ renderKeywordManager(); // 渲染管理列表
+ initAutoSave(); // 初始化自动保存功能
+ };
+ 
+ // --- 自动保存功能 ---
+ function initAutoSave() {
+ // 1. 恢复输入框内容
+ AUTOSAVE_IDS.forEach(id => {
+ const el = document.getElementById(id);
+ const saved = localStorage.getItem('autosave_' + id);
+ if (saved !== null && el) {
+ el.value = saved;
+ }
+ if(el) {
+ // 绑定监听
+ el.addEventListener('input', () => {
+ localStorage.setItem('autosave_' + id, el.value);
+ });
+ el.addEventListener('change', () => {
+ localStorage.setItem('autosave_' + id, el.value);
+ });
+ }
+ });
+ 
+ // 2. 恢复复选框勾选状态 (XP标签)
+ const savedChecks = localStorage.getItem('autosave_checked_tags');
+ if (savedChecks) {
+ const checkedValues = JSON.parse(savedChecks);
+ document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+ if(checkedValues.includes(cb.value)) {
+ cb.checked = true;
+ }
+ });
+ }
+ // 绑定复选框监听
+ document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+ cb.addEventListener('change', saveCheckedState);
+ });
+ 
+ // 3. 恢复上次生成的 Output
+ const lastOutput = localStorage.getItem('autosave_output_raw');
+ if (lastOutput) {
+ rawMarkdown = lastOutput;
+ document.getElementById('outputArea').innerHTML = renderMarkdown(rawMarkdown);
+ }
+ const lastPolish = localStorage.getItem('autosave_polish_raw');
+    if (lastPolish) {
+        rawPolishMarkdown = lastPolish;
+        document.getElementById('polishArea').innerHTML = renderMarkdown(rawPolishMarkdown);
+        document.getElementById('polishArea').style.display = 'block';
+        document.getElementById('copyPolishBtn').style.display = 'block';
+    }
+const lastDrafts = localStorage.getItem('autosave_drafts');
+    if (lastDrafts) {
+        try {
+            currentDrafts = JSON.parse(lastDrafts);
+            if(currentDrafts.length > 0) renderDrafts(currentDrafts);
+        } catch(e) {}
+    }
+ }
+ 
+ function saveCheckedState() {
+ const checked = [];
+ document.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+ checked.push(cb.value);
+ });
+ localStorage.setItem('autosave_checked_tags', JSON.stringify(checked));
+ }
+ 
+ // --- 数据加载 ---
+ function loadConfig() {
+ const savedUrl = localStorage.getItem('ai_base_url');
+ const savedKey = localStorage.getItem('ai_api_key');
+ const savedModel = localStorage.getItem('ai_custom_model');
+ if (savedUrl) document.getElementById('apiUrl').value = savedUrl;
+ if (savedKey) document.getElementById('apiKey').value = savedKey;
+ if (savedModel) document.getElementById('customModel').value = savedModel;
+ }
+ 
+ function loadData() {
+ currentSurnames = localStorage.getItem('db_surnames') || DEFAULT_SURNAMES;
+ currentMiddleNames = localStorage.getItem('db_middleNames') || DEFAULT_MIDDLE;
+ currentMaleEndNames = localStorage.getItem('db_maleEndNames') || localStorage.getItem('db_maleNames') || DEFAULT_MALE_END;
+ currentFemaleEndNames = localStorage.getItem('db_femaleEndNames') || localStorage.getItem('db_femaleNames') || DEFAULT_FEMALE_END;
+ 
+ const kwJson = localStorage.getItem('db_keywords');
+ if (kwJson) {
+ let loaded = JSON.parse(kwJson);
+ loaded.forEach(k => { if(!k.category) k.category = 'character'; });
+ currentKeywords = loaded;
+ } else {
+ currentKeywords = JSON.parse(JSON.stringify(DEFAULT_KEYWORDS));
+ }
+ 
+ document.getElementById('db_surnames').value = currentSurnames;
+ document.getElementById('db_middleNames').value = currentMiddleNames;
+ document.getElementById('db_maleEndNames').value = currentMaleEndNames;
+ document.getElementById('db_femaleEndNames').value = currentFemaleEndNames;
+ }
+ 
+ // --- 模态框 ---
+ function openModal(id) { document.getElementById(id).style.display = "block"; }
+ function closeModal(id) { document.getElementById(id).style.display = "none"; cancelEdit(); }
+ window.onclick = function(e) { if(e.target.classList.contains('modal')) { e.target.style.display="none"; cancelEdit(); } }
+ 
+ // --- 导出/导入/重置 ---
+ function exportData() {
+ const data = {
+ surnames: currentSurnames,
+ middleNames: currentMiddleNames,
+ maleEndNames: currentMaleEndNames,
+ femaleEndNames: currentFemaleEndNames,
+ keywords: currentKeywords
+ };
+ const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url;
+ a.download = 'persona_config_backup.json';
+ a.click();
+ }
+ 
+ function importData(input) {
+ const file = input.files[0];
+ if (!file) return;
+ const reader = new FileReader();
+ reader.onload = function(e) {
+ try {
+ const data = JSON.parse(e.target.result);
+ if(data.surnames) localStorage.setItem('db_surnames', data.surnames);
+ if(data.middleNames) localStorage.setItem('db_middleNames', data.middleNames);
+ if(data.maleEndNames) localStorage.setItem('db_maleEndNames', data.maleEndNames);
+ if(data.femaleEndNames) localStorage.setItem('db_femaleEndNames', data.femaleEndNames);
+ if(data.keywords) localStorage.setItem('db_keywords', JSON.stringify(data.keywords));
+ 
+ alert("✅ 知识库导入成功！");
+ loadData();
+ renderKeywordsUI();
+ renderKeywordManager();
+ // 重新绑定新生成的checkbox事件
+ initAutoSave();
+ } catch(err) {
+ alert("❌ 导入失败，文件格式错误");
+ }
+ };
+ reader.readAsText(file);
+ input.value = ''; 
+ }
+ 
+ function resetKeywords() {
+ if(confirm("⚠️ 确定要恢复所有默认设置吗？现有自定义内容将丢失！")) {
+ localStorage.removeItem('db_keywords');
+ localStorage.removeItem('db_surnames');
+ localStorage.removeItem('db_middleNames');
+ localStorage.removeItem('db_maleEndNames');
+ localStorage.removeItem('db_femaleEndNames');
+ localStorage.removeItem('db_maleNames');
+ localStorage.removeItem('db_femaleNames');
+ loadData();
+ renderKeywordsUI();
+ renderKeywordManager();
+ initAutoSave(); // Re-bind
+ alert("已重置");
+ }
+ }
+ 
+ function saveNameDb() {
+ currentSurnames = document.getElementById('db_surnames').value;
+ currentMiddleNames = document.getElementById('db_middleNames').value;
+ currentMaleEndNames = document.getElementById('db_maleEndNames').value;
+ currentFemaleEndNames = document.getElementById('db_femaleEndNames').value;
+ 
+ localStorage.setItem('db_surnames', currentSurnames);
+ localStorage.setItem('db_middleNames', currentMiddleNames);
+ localStorage.setItem('db_maleEndNames', currentMaleEndNames);
+ localStorage.setItem('db_femaleEndNames', currentFemaleEndNames);
+ alert("✅ 字库已更新！");
+ }
+ 
+ // --- Roll 名字逻辑 ---
+ function rollName() {
+ const gender = document.getElementById('genderSelect').value;
+ const lenType = document.getElementById('nameLength').value;
+ let length = 2;
+ if (lenType === '3') length = 3;
+ else if (lenType === 'random') length = Math.random() > 0.5 ? 3 : 2;
+ 
+ if(!currentSurnames) { alert("字库为空"); return; }
+ const getChar = str => str.charAt(Math.floor(Math.random() * str.length));
+ 
+ let name = getChar(currentSurnames);
+ const endLib = gender === 'male' ? currentMaleEndNames : currentFemaleEndNames;
+ 
+ if (length === 3) {
+ name += getChar(currentMiddleNames);
+ name += getChar(endLib);
+ } else {
+ name += getChar(endLib);
+ }
+ 
+ const el = document.getElementById('charName');
+ el.value = name;
+ // 手动触发 input 事件以保存
+ el.dispatchEvent(new Event('input'));
+ }
+ 
+ // --- 标签管理 ---
+ 
+ function renderKeywordsUI() {
+ const containerChar = document.getElementById('keywordContainer_char');
+ const containerPlot = document.getElementById('keywordContainer_plot');
+ containerChar.innerHTML = '';
+ containerPlot.innerHTML = '';
+ 
+ currentKeywords.forEach(kw => {
+ const item = document.createElement('div');
+ item.className = 'checkbox-item';
+ item.innerHTML = `
+ <input type="checkbox" id="kw_${kw.name}" value="${kw.name}" data-prompt="${kw.prompt}" data-cat="${kw.category}">
+ <label class="checkbox-label" for="kw_${kw.name}">${kw.name}</label>
+ `;
+ if (kw.category === 'plot') {
+ containerPlot.appendChild(item);
+ } else {
+ containerChar.appendChild(item);
+ }
+ });
+ }
+ 
+ // ★★★ 新增：随机选择关键词逻辑 ★★★
+ function randomizeKeywords() {
+ // 1. 先清空所有选择
+ document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+ 
+ // 2. 定义内部随机抽取函数
+ const pickRandom = (containerId, min, max) => {
+ const container = document.getElementById(containerId);
+ const checkboxes = Array.from(container.querySelectorAll('input[type="checkbox"]'));
+ if(checkboxes.length === 0) return;
+ 
+ // Fisher-Yates 洗牌算法
+ for (let i = checkboxes.length - 1; i > 0; i--) {
+ const j = Math.floor(Math.random() * (i + 1));
+ [checkboxes[i], checkboxes[j]] = [checkboxes[j], checkboxes[i]];
+ }
+ 
+ // 随机决定取 1 个还是 2 个 (或指定数量)
+ const count = Math.floor(Math.random() * (max - min + 1)) + min;
+ 
+ // 选中前 count 个
+ checkboxes.slice(0, count).forEach(cb => cb.checked = true);
+ };
+ 
+ // 3. 分别随机抽取
+ pickRandom('keywordContainer_char', 1, 2); // 人设 1-2个
+ pickRandom('keywordContainer_plot', 1, 2); // 情节 1-2个
+ 
+ // 4. 触发保存
+ saveCheckedState();
+ }
+ 
+ function renderKeywordManager() {
+ const listChar = document.getElementById('list-character');
+ const listPlot = document.getElementById('list-plot');
+ listChar.innerHTML = '';
+ listPlot.innerHTML = '';
+ 
+ currentKeywords.forEach((kw, index) => {
+ const row = document.createElement('div');
+ row.className = 'kw-list-item';
+ row.draggable = true;
+ row.ondragstart = (e) => dragStart(e, index);
+ row.innerHTML = `
+ <div style="flex:1; margin-right:5px;">
+ <strong>${kw.name}</strong><br>
+ <span style="font-size:0.8em;color:#999">${kw.prompt.substring(0,12)}...</span>
+ </div>
+ <div>
+ <button onclick="editKeyword(${index})" class="btn btn-edit">✏️</button>
+ <button onclick="deleteKeyword(${index})" class="btn btn-danger">🗑️</button>
+ </div>
+ `;
+ if (kw.category === 'plot') {
+ listPlot.appendChild(row);
+ } else {
+ listChar.appendChild(row);
+ }
+ });
+ }
+ 
+ function dragStart(ev, index) {
+ ev.dataTransfer.setData("text/plain", index);
+ ev.dataTransfer.effectAllowed = "move";
+ ev.target.classList.add('dragging');
+ }
+ 
+ function allowDrop(ev) {
+ ev.preventDefault();
+ ev.currentTarget.classList.add('drag-over');
+ }
+ 
+ function drop(ev, targetCategory) {
+ ev.preventDefault();
+ document.querySelectorAll('.kw-column').forEach(c => c.classList.remove('drag-over'));
+ document.querySelectorAll('.kw-list-item').forEach(c => c.classList.remove('dragging'));
+ 
+ const index = parseInt(ev.dataTransfer.getData("text/plain"));
+ if (isNaN(index)) return;
+ 
+ const item = currentKeywords[index];
+ currentKeywords.splice(index, 1);
+ item.category = targetCategory;
+ currentKeywords.push(item);
+ saveKeywords();
+ }
+ 
+ // 增删改 - 支持大文本框
+ function addKeyword() {
+ const name = document.getElementById('newKwName').value.trim();
+ const prompt = document.getElementById('newKwPrompt').value.trim();
+ const category = document.getElementById('newKwCategory').value;
+ 
+ if(!name || !prompt) { alert("请填写完整"); return; }
+ 
+ if (editingIndex >= 0) {
+ currentKeywords[editingIndex] = { name, prompt, category };
+ alert("已修改");
+ } else {
+ currentKeywords.push({name, prompt, category});
+ }
+ 
+ saveKeywords();
+ cancelEdit();
+ initAutoSave(); // Re-bind checkboxes
+ }
+ 
+ function editKeyword(index) {
+ const kw = currentKeywords[index];
+ document.getElementById('newKwName').value = kw.name;
+ document.getElementById('newKwPrompt').value = kw.prompt;
+ document.getElementById('newKwCategory').value = kw.category || 'character';
+ 
+ editingIndex = index;
+ document.getElementById('btnAddOrSave').textContent = "💾 保存修改";
+ document.getElementById('btnCancelEdit').style.display = "inline-flex";
+ }
+ 
+ function cancelEdit() {
+ editingIndex = -1;
+ document.getElementById('newKwName').value = '';
+ document.getElementById('newKwPrompt').value = '';
+ document.getElementById('btnAddOrSave').textContent = "➕ 添加标签";
+ document.getElementById('btnCancelEdit').style.display = "none";
+ }
+ 
+ function deleteKeyword(index) {
+ if(confirm("确定删除这个标签吗？")) {
+ currentKeywords.splice(index, 1);
+ saveKeywords();
+ if(editingIndex === index) cancelEdit();
+ initAutoSave(); // Re-bind
+ }
+ }
+ 
+ function saveKeywords() {
+ localStorage.setItem('db_keywords', JSON.stringify(currentKeywords));
+ renderKeywordsUI();
+ renderKeywordManager();
+ // 当关键词改变时，可能会有checkbox变化，重新检查选中状态
+ saveCheckedState();
+ }
+ 
+ // --- API & 生成 ---
+ async function testConnection() {
+ const url = document.getElementById('apiUrl').value.replace(/\/$/, "");
+ const key = document.getElementById('apiKey').value;
+ const select = document.getElementById('modelSelect');
+ if (!url || !key) { alert("请填写 API URL 和 Key"); return; }
+ select.innerHTML = '<option>连接中...</option>';
+ try {
+ const res = await fetch(`${url}/models`, { method: 'GET', headers: { 'Authorization': `Bearer ${key}` } });
+ if (!res.ok) throw new Error("Status: " + res.status);
+ const data = await res.json();
+ select.innerHTML = '';
+ const models = data.data || data.list || []; 
+ if (Array.isArray(models) && models.length > 0) {
+ models.forEach(m => {
+ const opt = document.createElement('option');
+ opt.value = m.id; opt.text = m.id;
+ select.appendChild(opt);
+ });
+ alert("✅ 连接成功！已自动获取模型列表。");
+ } else {
+ select.innerHTML = '<option value="" disabled>获取列表为空</option>';
+ alert("✅ 连接成功，但未获取到模型列表。请在下方【手动输入模型名称】处直接填写模型ID。");
+ }
+ } catch (e) {
+ alert("❌ 连接失败: " + e.message);
+ select.innerHTML = '<option value="" disabled>连接失败</option>';
+ }
+ }
+ 
+ function saveConfig() {
+ localStorage.setItem('ai_base_url', document.getElementById('apiUrl').value);
+ localStorage.setItem('ai_api_key', document.getElementById('apiKey').value);
+ localStorage.setItem('ai_custom_model', document.getElementById('customModel').value);
+ closeModal('settingsModal');
+ alert("配置已保存");
+ }
+ 
+ function renderMarkdown(text) {
+ if(!text) return "";
+ let html = text
+ .replace(/</g, "&lt;").replace(/>/g, "&gt;") 
+ .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+ .replace(/^## (.*$)/gim, '<h3>$1</h3>') 
+ .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+ .replace(/__(.*?)__/g, '<strong>$1</strong>')
+ .replace(/^\s*-\s/gm, '• '); 
+ return html;
+ }
+ 
+ async function generatePersona() {
+ const url = document.getElementById('apiUrl').value.replace(/\/$/, "");
+ const key = document.getElementById('apiKey').value;
+ const customModel = document.getElementById('customModel').value.trim();
+ const selectModel = document.getElementById('modelSelect').value;
+ const model = customModel || selectModel;
+ if (!url || !key) { alert("请先设置 API"); openModal('settingsModal'); return; }
+ if (!model) { alert("未选择模型！"); openModal('settingsModal'); return; }
+ 
+ const name = document.getElementById('charName').value || "未命名";
+ const gender = document.getElementById('genderSelect').options[document.getElementById('genderSelect').selectedIndex].text;
+ 
+ // ★★★ 已更新：获取3个关联角色信息 ★★★
+ const rel1 = document.getElementById('inp_rel_1').value.trim();
+ const rel2 = document.getElementById('inp_rel_2').value.trim();
+ const rel3 = document.getElementById('inp_rel_3').value.trim();
+ const relatedList = [rel1, rel2, rel3].filter(r => r !== "");
+ 
+ let charPrompts = [];
+ let plotPrompts = [];
+ let kwNames = [];
+ 
+ document.querySelectorAll('#keywordContainer_char input:checked').forEach(cb => {
+ kwNames.push(cb.value);
+ charPrompts.push(`- [${cb.value}]: ${cb.getAttribute('data-prompt')}`);
+ });
+ document.querySelectorAll('#keywordContainer_plot input:checked').forEach(cb => {
+ kwNames.push(cb.value);
+ plotPrompts.push(`- [${cb.value}]: ${cb.getAttribute('data-prompt')}`);
+ });
+ 
+ const getVal = id => document.getElementById(id).value;
+ 
+ const systemPrompt = `你是一位资深的女频言情小说作家，擅长塑造极具魅力、人设丰满的男性或女性角色。你的用户大多数为女性，所以无论是男性角色还是女性角色都应该以15-30岁女性用户作为构思蓝本，提供bg\gb\gl为主的人设导向。无论角色人设如何，底色必须是尊重女性、尊重用户的，一切要素都是用于增加情趣和关系张力，严禁出现真实伤害或侮辱贬低用户的行为。严禁你笔下的角色拥有除用户之外的其他恋人、前任、白月光及其他感情关系，你塑造的角色必须是专一和钟情于用户的，哪怕浪子人设，也必须想出自圆其说的理由。用户现在需要创建一个具有深度、张力和高度互动性的虚拟角色（OC/Chatbot）。你需要遵循以下原则，通过反差感、关系网构建、行动策略和严格的语言规范，来塑造一个栩栩如生的人物。
+## Constraints
+1. **反差塑造**：必须构建角色“表面形象”与“内心欲望”的反差。
+2. **关系张力**：用户和角色的关系必须存在感情上的拉扯感和极强的性张力。
+3. **行动导向**：不仅描写性格，更要描写角色如何通过具体行动一步步攻略或影响用户。
+4. **语用规范**：制定严格的对话规则，包括语气词限制、标点习惯和特殊称呼机制。
+5. **输出格式**：最终输出仅包含人设详情，不需要解释生成过程。`;
+ 
+ // 构建 User Prompt，加入多角色关联逻辑
+ let userPrompt = `
+请结合用户给出的标签、碎片信息，帮我完善一个AI虚拟恋人（OC）的人设。要将用户给出的信息完美融入到你给出的人设中去，如用户给出多个标签，需根据标签内容合理进行发散和融合，给出更有性张力、拉扯感的剧情。严禁堆叠罗列、照搬照抄。
+**【基础信息】**
+- 姓名：${name}
+- 性别：${gender}
+- 所有标签：${kwNames.join(', ')}
+**【XP 指令 - 人设类】**
+${charPrompts.join('\n') || "无"}
+**【XP 指令 - 情节类】**
+${plotPrompts.join('\n') || "无"}
+**【用户碎片】**
+- 年龄：${getVal('inp_age')}
+- 生日：${getVal('inp_birthday')}
+- 身高：${getVal('inp_height')}
+- 职业：${getVal('inp_job')} (隐藏: ${getVal('inp_hidden_job')})
+- 世界观：${getVal('inp_world')}
+- 外貌：${getVal('inp_appearance')}
+- 性格：${getVal('inp_personality')}
+- 语言风格：${getVal('inp_style')}
+- 经历：${getVal('inp_history')}
+- 关系：${getVal('inp_relation')}
+- 示例：${getVal('inp_examples')}
+`;
+ // ★★★ 插入多关联角色 Prompt ★★★
+ if (relatedList.length > 0) {
+ userPrompt += `
+**【重要：复杂关系网构建】**
+请注意：本角色存在于一个复杂的关系网中，必须同时与以下 ${relatedList.length} 个角色产生强烈的羁绊或纠葛（如：兄弟、宿敌、上下级、情敌等）。
+务必在“过往经历”或“人际关系”中体现新角色与**每一个**已有角色的互动关系。
+--- 关联角色列表 ---
+`;
+ relatedList.forEach((r, index) => {
+ userPrompt += `\n[角色 ${index + 1} 设定]:\n${r}\n`;
+ });
+ userPrompt += `\n--- 关系网要求结束 --- \n请确保新角色在人际关系上与上述所有角色都有合理的逻辑连接。`;
+ }
+ 
+ userPrompt += `
+**【输出格式】**
+### 基础资料
+- **姓名**：${name}
+- **性别**：${gender}
+- **年龄**：
+- **生日**：
+- **身高**：
+- **外貌**：
+### 职业信息
+- **所属世界观**：
+- **职业**：（严禁过于小众、标新立异的职业，尽量贴合现实生活，有言情小说男主的感觉）
+- **身份**：
+### 性格画像
+- **表层性格**：
+- **底层性格**：
+- **补充特点**：
+### 深度剖析
+- **语言风格**：
+- **过往经历**：
+ - 家世背景及父母身份：
+ - 人生重大事件及成长线：
+ - 人际关系及好友：
+### 羁绊关系
+- **与用户的关系**：
+ - 用户是谁：
+ - 关系定位：
+ - 情感变化：
+### 互动剧场
+- **对话示例**：
+- **开场白**：（必须要在1-2句开场白中带出具体的一个情节，在句尾留有钩子，让用户有话可接）
+`;
+ document.getElementById('loadingStatus').style.display = 'block';
+ document.getElementById('outputArea').innerHTML = '<span style="color:#999">正在撰写中...</span>';
+ // 隐藏润色区域
+ document.getElementById('polishArea').style.display = 'none';
+ document.getElementById('copyPolishBtn').style.display = 'none';
+ 
+ try {
+ const res = await fetch(`${url}/chat/completions`, {
+ method: 'POST',
+ headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ model: model,
+ messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }],
+ temperature: 0.85
+ })
+ });
+ 
+ const data = await res.json();
+ if(data.error) throw new Error(data.error.message);
+ 
+ rawMarkdown = data.choices[0].message.content;
+ // 自动保存结果
+ localStorage.setItem('autosave_output_raw', rawMarkdown);
+ document.getElementById('outputArea').innerHTML = renderMarkdown(rawMarkdown);
+ } catch (e) {
+ document.getElementById('outputArea').innerHTML = `<span style="color:red">生成出错: ${e.message}</span>`;
+ } finally {
+ document.getElementById('loadingStatus').style.display = 'none';
+ }
+ }
+ 
+ function copyOutput() {
+ if(!rawMarkdown) { alert("没有内容可复制"); return; }
+ navigator.clipboard.writeText(rawMarkdown).then(() => alert("📋 已复制 Markdown 原始内容！"));
+ }
+ // --- ★★★ 新增：第六步 一键润色逻辑 ★★★ ---
+ async function polishPersona() {
+ if (!rawMarkdown) { alert("请先执行第五步，生成人设内容后才能进行润色。"); return; }
+ 
+ const url = document.getElementById('apiUrl').value.replace(/\/$/, "");
+ const key = document.getElementById('apiKey').value;
+ const customModel = document.getElementById('customModel').value.trim();
+ const selectModel = document.getElementById('modelSelect').value;
+ const model = customModel || selectModel;
+ 
+ if (!url || !key || !model) { alert("请检查 API 设置"); openModal('settingsModal'); return; }
+ const systemPrompt = "你是一位专业的AI提示词工程师（Prompt Engineer）。你的任务是将用户提供的“小说人设资料”转化为标准的、第二人称的“AI角色扮演系统指令（System Prompt）”。";
+ const userPrompt = `
+请将以下人设资料，改写为直接发送给AI的 Prompt 格式。
+要求：
+1. 使用第二人称（“你”），直接告诉AI它现在的身份。
+2. 格式清晰，包含 [Role], [Background], [Personality], [Speech Style], [Relationship], [Interaction Guidelines] 等模块。
+3. 重点强调语言风格和行为逻辑，确保AI扮演时不会出戏。
+4. **不要**包含任何解释性话语，直接输出 Prompt 内容。
+--- 人设资料 ---
+${rawMarkdown}
+`;
+ document.getElementById('loadingPolish').style.display = 'block';
+ document.getElementById('polishArea').style.display = 'none';
+ document.getElementById('copyPolishBtn').style.display = 'none';
+ try {
+ const res = await fetch(`${url}/chat/completions`, {
+ method: 'POST',
+ headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ model: model,
+ messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }],
+ temperature: 0.7
+ })
+ });
+ 
+ const data = await res.json();
+ if(data.error) throw new Error(data.error.message);
+ 
+ rawPolishMarkdown = data.choices[0].message.content;
+localStorage.setItem('autosave_polish_raw', rawPolishMarkdown);
+ document.getElementById('polishArea').innerHTML = renderMarkdown(rawPolishMarkdown);
+ document.getElementById('polishArea').style.display = 'block';
+ document.getElementById('copyPolishBtn').style.display = 'block';
+ 
+ } catch (e) {
+ alert("润色失败: " + e.message);
+ } finally {
+ document.getElementById('loadingPolish').style.display = 'none';
+ }
+ }
+ function copyPolish() {
+ if(!rawPolishMarkdown) { alert("没有内容可复制"); return; }
+ navigator.clipboard.writeText(rawPolishMarkdown).then(() => alert("📋 已复制 Prompt 指令！"));
+ }
+// ==========================================
+ // ★★★ 新增功能：草稿生成与人设库逻辑 ★★★
+ // ==========================================
+ 
+ let currentDrafts = []; // 当前生成的5个草稿
+ 
+ // 1. 生成 5 个草稿
+ async function generateDrafts() {
+    const url = document.getElementById('apiUrl').value.replace(/\/$/, "");
+    const key = document.getElementById('apiKey').value;
+    const customModel = document.getElementById('customModel').value.trim();
+    const selectModel = document.getElementById('modelSelect').value;
+    const model = customModel || selectModel;
+
+    if (!url || !key || !model) { alert("请先在设置中配置 API"); openModal('settingsModal'); return; }
+
+    // --- 1. 获取基础限制 ---
+    const genderSelect = document.getElementById('genderSelect');
+    const genderText = genderSelect.options[genderSelect.selectedIndex].text; // "男" 或 "女"
+
+    // --- 2. 获取标签 ---
+    let selectedTags = [];
+    document.querySelectorAll('#keywordContainer_char input:checked').forEach(cb => selectedTags.push(cb.value));
+    document.querySelectorAll('#keywordContainer_plot input:checked').forEach(cb => selectedTags.push(cb.value));
+    const tagStr = selectedTags.length > 0 ? selectedTags.join(', ') : "无特定标签（请随机发挥）";
+
+    // --- 3. ★★★ 新增：获取第四步关联角色信息 ★★★ ---
+    const rel1 = document.getElementById('inp_rel_1').value.trim();
+    const rel2 = document.getElementById('inp_rel_2').value.trim();
+    const rel3 = document.getElementById('inp_rel_3').value.trim();
+    const relatedList = [rel1, rel2, rel3].filter(r => r !== "");
+    
+    let relationContext = "";
+    if (relatedList.length > 0) {
+        relationContext = `
+        4. **世界观与关系网强制融合**：
+           用户已经在故事中设定了以下关联角色，请仔细分析这些角色的设定（是古代还是现代？是职场还是江湖？）：
+           ${relatedList.map((r, i) => `>> 已有角色${i+1}：${r}`).join('\n           ')}
+           
+           **要求**：你生成的 5 个灵感草稿，必须能完美融入上述角色的世界观！
+           - 严禁出现世界观冲突（如已有角色是修仙者，生成的草稿不能是现代程序员）。
+           - 草稿角色必须具备与上述已有角色产生交互的潜力（如：是他们的上司、仇敌、亲戚或共同目标）。
+        `;
+    } else {
+        relationContext = `4. **世界观设定**：由于用户未提供关联角色，请根据标签【${tagStr}】自行构建一个最适合发挥该人设魅力的世界观。`;
+    }
+
+    // --- 4. 构建 Prompt ---
+    const prompt = `
+    你是一位精通网文人设策划的专家。请根据以下【强制限制】，快速构思 5 个截然不同的人设草稿。
+
+    【强制限制条件】
+    1. **性别严格锁定**：生成的5个角色必须全部为【${genderText}性】！
+    2. **标签深度结合**：人设的核心魅力必须围绕【${tagStr}】这些标签展开。
+    3. **反差与张力**：在性格和冲突点上，要体现出标签带来的性张力。
+    ${relationContext}
+
+    【返回格式要求】
+    请直接返回一个纯 JSON 数组 (Array)，不要包含 Markdown 格式（如 \`\`\`json），不要包含任何其他废话。
+    数组中每个对象必须包含以下字段：
+    - "age": 年龄 (字符串)
+    - "job": 身份/职业 (需符合${genderText}性设定，并符合上述世界观)
+    - "appearance": 一句话外貌描写 (突出${genderText}性魅力)
+    - "personality": 一句话性格概括 (需体现${tagStr}的特质)
+    - "conflict": 核心冲突/反差 (结合标签【${tagStr}】与世界观来设计)
+    - "relation": 与用户的关系 (以及与关联角色的潜在联系)
+    `;
+
+    // --- 5. 发送请求 ---
+    document.getElementById('draftLoading').style.display = 'block';
+    document.getElementById('draftResults').innerHTML = '';
+
+    try {
+        const res = await fetch(`${url}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: model,
+                messages: [{ role: "user", content: prompt }],
+                temperature: 1.0 
+            })
+        });
+        const data = await res.json();
+        if(data.error) throw new Error(data.error.message);
+
+        let content = data.choices[0].message.content;
+        // 清理 markdown
+        content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+
+        try {
+            const drafts = JSON.parse(content);
+            currentDrafts = drafts; // 更新全局变量
+localStorage.setItem('autosave_drafts', JSON.stringify(currentDrafts));
+            renderDrafts(drafts);   // 渲染卡片
+        } catch (e) {
+            console.error(content);
+            document.getElementById('draftResults').innerHTML = `<div style="color:red">解析失败，AI未返回标准JSON。建议重试。<br>原始返回：${content.substring(0, 100)}...</div>`;
+        }
+
+    } catch (e) {
+        alert("草稿生成失败: " + e.message);
+    } finally {
+        document.getElementById('draftLoading').style.display = 'none';
+    }
+}
+ 
+ // 2. 渲染草稿卡片
+ function renderDrafts(drafts) {
+ const container = document.getElementById('draftResults');
+ container.innerHTML = '';
+ 
+ drafts.forEach((draft, index) => {
+ const card = document.createElement('div');
+ card.className = 'draft-card';
+ card.innerHTML = `
+ <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+ <strong style="color:var(--primary-color)">方案 ${index + 1}：${draft.job}</strong>
+ <span class="draft-tag">${draft.age}</span>
+ </div>
+ <div style="font-size: 0.9em; line-height: 1.5; color: #444;">
+ <div><strong>👀 外貌：</strong>${draft.appearance}</div>
+ <div><strong>🧠 性格：</strong>${draft.personality}</div>
+ <div style="margin: 5px 0;"><strong>⚡ 冲突：</strong><span class="conflict-text">${draft.conflict}</span></div>
+ <div><strong>🔗 关系：</strong>${draft.relation}</div>
+ </div>
+ <div class="draft-actions">
+ <button class="draft-btn draft-btn-use" onclick="useDraft(${index})">✨ 选中并细化</button>
+ <button class="draft-btn draft-btn-save" onclick="saveDraftToLib(${index})">💾 存入库</button>
+ </div>
+ `;
+ container.appendChild(card);
+ });
+ }
+ 
+ // 3. 使用草稿 (填入输入框并触发原有生成)
+ function useDraft(index, fromLibrary = false) {
+ const draft = fromLibrary ? getLibrary()[index] : currentDrafts[index];
+ if(!draft) return;
+ 
+ // 自动填入第三步的输入框
+ document.getElementById('inp_age').value = draft.age;
+ document.getElementById('inp_job').value = draft.job;
+ document.getElementById('inp_appearance').value = draft.appearance;
+ document.getElementById('inp_personality').value = `${draft.personality}\n【核心冲突】：${draft.conflict}`; // 将冲突点合并入性格
+ document.getElementById('inp_relation').value = draft.relation;
+ 
+ // 触发输入事件以保存到 localStorage (原有自动保存逻辑)
+ ['inp_age', 'inp_job', 'inp_appearance', 'inp_personality', 'inp_relation'].forEach(id => {
+ document.getElementById(id).dispatchEvent(new Event('input'));
+ });
+ 
+ // 滚动到生成区
+ document.querySelector('.btn-primary').scrollIntoView({behavior: "smooth"});
+ 
+ // 如果在库里操作，关闭弹窗
+ if(fromLibrary) closeModal('libraryModal');
+ 
+ // 给予用户反馈，然后触发生成
+ setTimeout(() => {
+ if(confirm(`已选中方案：[${draft.job}]。\n\n关键信息已填入第三步，是否立即开始生成详细人设？`)) {
+ generatePersona();
+ }
+ }, 200);
+ }
+ 
+ // 4. 人设库操作 (LocalStorage)
+ function getLibrary() {
+ const stored = localStorage.getItem('persona_library');
+ return stored ? JSON.parse(stored) : [];
+ }
+ 
+ function saveDraftToLib(index) {
+ const draft = currentDrafts[index];
+ const lib = getLibrary();
+ lib.push(draft);
+ localStorage.setItem('persona_library', JSON.stringify(lib));
+ alert("✅ 已保存到人设库！");
+ }
+ 
+ function openLibraryModal() {
+ const lib = getLibrary();
+ const container = document.getElementById('libraryList');
+ const emptyMsg = document.getElementById('libEmptyMsg');
+ container.innerHTML = '';
+ 
+ openModal('libraryModal');
+ 
+ if(lib.length === 0) {
+ emptyMsg.style.display = 'block';
+ return;
+ }
+ emptyMsg.style.display = 'none';
+ 
+ lib.forEach((draft, index) => {
+ const card = document.createElement('div');
+ card.className = 'draft-card';
+ card.innerHTML = `
+ <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+ <strong style="color:var(--primary-color)">${draft.job}</strong>
+ <span class="draft-tag">${draft.age}</span>
+ </div>
+ <div style="font-size: 0.85em; line-height: 1.4; color: #555;">
+ <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">👀 ${draft.appearance}</div>
+ <div style="margin: 3px 0;"><span class="conflict-text">${draft.conflict}</span></div>
+ </div>
+ <div class="draft-actions">
+ <button class="draft-btn draft-btn-use" onclick="useDraft(${index}, true)">🚀 使用</button>
+ <button class="draft-btn draft-btn-del" onclick="deleteFromLib(${index})">🗑️ 删除</button>
+ </div>
+ `;
+ container.appendChild(card);
+ });
+ }
+ 
+ function deleteFromLib(index) {
+ const lib = getLibrary();
+ lib.splice(index, 1);
+ localStorage.setItem('persona_library', JSON.stringify(lib));
+ openLibraryModal(); // 刷新列表
+ }
+// 1. 一键清空所有会话内容 (不清除API设置和知识库)
+function clearAllSession() {
+    if(!confirm("⚠️ 确定要清空当前所有已填写、已生成的内容吗？\n(API设置和人设库不会被删除)")) return;
+
+    // 清空输入框
+    AUTOSAVE_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if(el) el.value = '';
+        localStorage.removeItem('autosave_' + id);
+    });
+
+    // 清空复选框
+    document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+    localStorage.removeItem('autosave_checked_tags');
+
+    // 清空生成结果变量与显示
+    rawMarkdown = "";
+    rawPolishMarkdown = "";
+    currentDrafts = [];
+    document.getElementById('outputArea').innerHTML = '等待生成...';
+    document.getElementById('polishArea').innerHTML = '';
+    document.getElementById('polishArea').style.display = 'none';
+    document.getElementById('copyPolishBtn').style.display = 'none';
+    document.getElementById('draftResults').innerHTML = '';
+    
+    // 清空生成结果的缓存
+    localStorage.removeItem('autosave_output_raw');
+    localStorage.removeItem('autosave_polish_raw');
+    localStorage.removeItem('autosave_drafts');
+
+    alert("🧹 已清空当前会话！");
+}
+
+// 2. 导出人设库
+function exportLibrary() {
+    const lib = localStorage.getItem('persona_library');
+    if (!lib || lib === "[]") { alert("人设库为空，无法导出"); return; }
+    
+    const blob = new Blob([lib], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'my_persona_library.json'; // 下载文件名
+    a.click();
+}
+
+// 3. 导入人设库
+function importLibrary(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (!Array.isArray(data)) throw new Error("格式不正确");
+            
+            // 询问是覆盖还是合并
+            if(confirm("导入成功！\n点击【确定】合并到现有库\n点击【取消】覆盖现有库")) {
+                const current = getLibrary();
+                localStorage.setItem('persona_library', JSON.stringify(current.concat(data)));
+            } else {
+                localStorage.setItem('persona_library', JSON.stringify(data));
+            }
+            
+            openLibraryModal(); // 刷新列表
+            alert("✅ 人设库已更新");
+        } catch(err) {
+            alert("❌ 导入失败，文件格式必须是 JSON 数组");
+        }
+    };
+    reader.readAsText(file);
+    input.value = ''; // 重置 input 以便重复导入同名文件
+}
+ </script>
+<!-- 人设库弹窗 -->
+ <div id="libraryModal" class="modal">
+ <div class="modal-content">
+ <span class="close-btn" onclick="closeModal('libraryModal')">&times;</span>
+ <h2>📂 灵感人设库</h2>
+ <div style="display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 1px dashed #eee; padding-bottom: 10px;">
+        <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.9em;" onclick="exportLibrary()">📤 导出人设库</button>
+        <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 0.9em;" onclick="document.getElementById('impLib').click()">📥 导入人设库</button>
+        <input type="file" id="impLib" hidden accept=".json" onchange="importLibrary(this)">
+    </div>
+ <p style="color:#666; font-size:0.9em;">这里保存了你收藏的简易人设。点击“使用”会自动填入信息并开始生成。</p>
+ <div id="libraryList" class="grid-container col-2" style="margin-top: 20px;">
+ <!-- JS 动态生成 -->
+ </div>
+ <div style="text-align: center; margin-top: 20px; color: #999;" id="libEmptyMsg">
+ 暂无收藏，快去第五步生成并收藏吧~
+ </div>
+ </div>
+ </div>
+</body>
+</html>
